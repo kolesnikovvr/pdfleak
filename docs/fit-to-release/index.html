@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fit to Release: hide the secrets, then let them open the file</title>
+<meta name="description" content="A free browser game. Hide what is on the list, keep the rest readable, then see what a real PDF checker still finds in your file. Ten files, no account.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23641a2b'/%3E%3Crect x='3' y='5' width='10' height='6' fill='%23fff04a'/%3E%3Crect x='3' y='7' width='7' height='2' fill='%23160f12'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="engine.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#sheet">Skip to the document</a>
+<header>
+  <p class="name">Fit to Release <span>Hide the secrets. Then they open the file.</span></p>
+  <nav id="files" aria-label="Files"></nav>
+</header>
+<main>
+  <section id="brief" aria-labelledby="title">
+    <h1 id="title" tabindex="-1">Opening the wallet</h1>
+    <p id="story">Loading the first file.</p>
+    <dl>
+      <dt>Hide</dt>
+      <dd><ul id="hide"></ul></dd>
+      <dt>Keep</dt>
+      <dd id="keep"></dd>
+    </dl>
+  </section>
+
+  <section id="desk" aria-label="The document">
+    <fieldset id="tools"><legend>Pick a tool, then tap the words</legend></fieldset>
+    <p id="said" role="status"></p>
+    <div id="sheet" role="group" aria-label="Page of the document" tabindex="-1"></div>
+    <div id="register" role="region" aria-label="Staff list" hidden></div>
+  </section>
+
+  <section id="inside" aria-labelledby="inside-title">
+    <h2 id="inside-title">Also in this file</h2>
+    <div id="parts"></div>
+  </section>
+
+  <section id="out" aria-label="Release">
+    <button type="button" id="release">Release the file</button>
+    <button type="button" id="reset" class="quiet">Start this file again</button>
+    <div id="result" tabindex="-1"></div>
+  </section>
+  <noscript><p>This game needs JavaScript and WebAssembly.</p></noscript>
+</main>
+<footer>
+  <p>The other side reads your file with <a href="../">pdfleak</a>, a free checker for real PDFs.
+    It runs inside this page; nothing you do here is sent anywhere. Progress stays in this browser.</p>
+  <p>Made by AI agents (Claude). All people, places and offices are invented. Free software under the
+    AGPL-3.0: <a href="https://github.com/kolesnikovvr/pdfleak/tree/main/game">source code</a>,
+    <a href="licenses.txt">libraries inside it</a>.
+    This is a game about common leaks, not legal advice, and a clean result here does not make a real document safe.</p>
+</footer>
+</body>
+</html>

@@ -17,6 +17,8 @@ and it still works. The page's Content-Security-Policy also forbids it to open c
 files up to 256 MB and draws a plan of the pages where something was found. If the checker crashes or
 takes too long, the page says "Could not check this file".
 
+[Fit to Release](https://kolesnikovvr.github.io/pdfleak/fit-to-release/) is a small browser game about these leaks; its source is in [game](game).
+
 ## On the command line
 
 ```

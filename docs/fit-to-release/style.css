@@ -1,0 +1,121 @@
+/* A solicitor's oxblood wallet, a white sheet, treasury-tag green.
+   Highlighter yellow belongs to the other side: it is used only on what leaked. */
+:root {
+  --wallet: #641a2b;
+  --flap: #7b2638;
+  --on-wallet: #fff;
+  --soft: #f0cfd6;
+  --sheet: #fff;
+  --ink: #160f12;
+  --faint: #655459;
+  --line: #cdbcc1;
+  --tag: #12613f;
+  --on-tag: #fff;
+  --light: #fff04a;
+  --on-light: #160f12;
+  --mark: #c01f2e;
+  --bar: #160f12;
+  --bar-ink: #fff;
+  --office: "Gill Sans Nova", "Gill Sans", "Gill Sans MT", Candara, Optima, "Trebuchet MS", sans-serif;
+  --typed: "Courier New", "Liberation Mono", Courier, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --wallet: #230a11;
+    --flap: #3b1420;
+    --soft: #d9b3bc;
+    --sheet: #2b2225;
+    --ink: #f6ecee;
+    --faint: #c2adb3;
+    --line: #5e4a50;
+    --tag: #7fd6ae;
+    --on-tag: #06281a;
+    --mark: #ff8d96;
+    --bar: #000;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--wallet); color: var(--on-wallet); font: 1.0625rem/1.5 var(--office); }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--on-wallet); outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink); }
+.skip { position: absolute; left: -99rem; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 2; background: var(--sheet); color: var(--ink); padding: .5rem 1rem; }
+
+header { display: flex; flex-wrap: wrap; gap: .5rem 2rem; align-items: center; justify-content: space-between; padding: .9rem clamp(1rem, 4vw, 3rem); background: var(--flap); }
+.name { margin: 0; font-size: 1.35rem; font-weight: 700; }
+/* What the game is, in one line, on every screen. */
+.name span { display: block; font-size: 1.0625rem; font-weight: 400; color: var(--soft); }
+#files { display: flex; flex-wrap: wrap; gap: .25rem; }
+#files button { min-width: 2.75rem; height: 2.75rem; border: 1px solid var(--soft); border-radius: 0 0 .5rem .5rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+#files button.done { background: var(--soft); color: #3a0d18; }
+#files button[aria-current] { border: 3px solid var(--on-wallet); font-weight: 700; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem 2.5rem; max-width: 72rem; margin: 0 auto; padding: 1.75rem clamp(1rem, 4vw, 3rem) 3rem; }
+h1 { margin: 0 0 .5rem; font-size: clamp(1.9rem, 5vw, 2.9rem); line-height: 1.1; text-wrap: balance; }
+h1:focus, #result:focus, #sheet:focus { outline: none; box-shadow: none; }
+#story { margin: 0 0 1rem; max-width: 34rem; }
+dl { margin: 0; display: grid; grid-template-columns: 4rem 1fr; gap: .5rem; max-width: 36rem; }
+dt { font-weight: 700; color: var(--soft); }
+dd { margin: 0; }
+dd ul { margin: 0; padding: 0; list-style: none; }
+h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: .4rem; }
+.options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.options label { position: relative; display: flex; align-items: center; min-height: 2.75rem; padding: .35rem .9rem; border: 1px solid currentColor; border-radius: .35rem; cursor: pointer; line-height: 1.2; }
+.options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.options label:has(:checked) { background: var(--on-wallet); color: #3a0d18; border-color: var(--on-wallet); font-weight: 700; }
+.options label:has(:focus-visible) { outline: 3px solid var(--on-wallet); outline-offset: 2px; }
+
+#said { margin: .5rem 0 0; min-height: 1.5em; }
+#sheet { margin-top: .5rem; overflow-wrap: anywhere; padding: clamp(1.1rem, 4vw, 2.5rem) clamp(.8rem, 4vw, 2.5rem); background: var(--sheet); color: var(--ink); font: 1rem/1.3 var(--typed); box-shadow: 0 .6rem 1.6rem #0006; }
+#sheet p { margin: 0 0 .35rem; }
+#sheet p.head { font-weight: 700; font-size: 1.15rem; margin-bottom: 1rem; }
+#sheet p.strip { border-left: 4px double var(--faint); padding-left: .6rem; }
+#sheet p.cut-line { margin: .8rem 0 .5rem; border-top: 1px dashed var(--faint); padding-top: .3rem; font: .95rem var(--office); color: var(--faint); }
+.piece { max-width: 100%; overflow-wrap: anywhere; font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: .45rem .1rem; margin: 0 .5rem 0 0; text-align: left; cursor: pointer; }
+.piece span { padding: .12rem .1rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.piece:hover span { box-shadow: 0 2px 0 var(--ink); }
+.piece:focus-visible { outline-color: var(--mark); box-shadow: none; }
+.piece.marked span { box-shadow: 0 0 0 2px var(--mark); }
+.piece.cover span, .piece.cut span { background: var(--bar); color: transparent; box-shadow: 0 0 0 1px var(--faint); }
+.piece.label span { color: var(--faint); }
+/* The other side's highlighter. */
+.piece.leak span { background: linear-gradient(var(--light), var(--light)) no-repeat 0 0 / 100% 100%; color: var(--on-light); box-shadow: 0 0 0 3px var(--bar); animation: sweep .5s ease-out; }
+@keyframes sweep { from { background-size: 0 100%; } }
+
+#register { overflow-x: auto; }
+#register table { margin-top: 1rem; width: 100%; border-collapse: collapse; background: var(--sheet); color: var(--ink); }
+#register caption { text-align: left; padding: .5rem 0; background: var(--wallet); color: var(--on-wallet); }
+#register th, #register td { text-align: left; padding: .35rem .5rem; border-top: 1px solid var(--line); font-weight: 400; }
+#register thead th { font-weight: 700; }
+
+#parts { display: grid; gap: .75rem; }
+.part { background: var(--sheet); color: var(--ink); padding: .8rem 1rem 1rem; }
+.part legend { float: left; width: 100%; font-weight: 700; margin: 0; }
+.part pre { clear: both; margin: .15rem 0 .6rem; font: .95rem/1.4 var(--typed); white-space: pre-wrap; overflow-wrap: anywhere; }
+.part .options label:has(:checked) { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.part .options label:has(:focus-visible) { outline-color: var(--mark); }
+
+#out > button, #result button { font: inherit; font-weight: 700; min-height: 3rem; padding: .5rem 1.4rem; border: 0; border-radius: .35rem; cursor: pointer; margin: 0 .5rem .5rem 0; }
+#release, #result .next { background: var(--tag); color: var(--on-tag); box-shadow: 0 0 0 2px var(--on-wallet); }
+#out .quiet, #result .quiet { background: none; color: inherit; font-weight: 400; text-decoration: underline; padding-inline: .4rem; }
+#result:not(:empty) { margin-top: .75rem; background: var(--sheet); color: var(--ink); padding: 1.1rem 1.2rem 1.2rem; }
+#result .next { box-shadow: none; }
+#result ul { list-style: none; margin: 0 0 1rem; padding: 0; }
+#result li { padding: .7rem 0; border-top: 1px solid var(--line); }
+#result li p { margin: .25rem 0 0; }
+#result q { font-family: var(--typed); quotes: none; background: var(--light); color: var(--on-light); padding: .05rem .25rem; overflow-wrap: anywhere; }
+#result li.over q { background: none; color: inherit; box-shadow: inset 0 -2px var(--mark); }
+#result small { color: var(--faint); font-size: .95rem; }
+footer { padding: 1.5rem clamp(1rem, 4vw, 3rem) 2.5rem; background: var(--flap); }
+footer p { max-width: 48rem; margin: 0 auto .6rem 0; }
+
+@media (min-width: 60rem) {
+  main { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto 1fr; }
+  #desk { grid-column: 1; grid-row: 1 / span 3; }
+  #brief, #inside, #out { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

@@ -1,3 +1,4 @@
 *.wasm binary
 *.pdf binary
 docs/engine.js -text
+docs/fit-to-release/engine.js -text

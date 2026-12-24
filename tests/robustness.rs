@@ -1,5 +1,6 @@
 //! Damaged, hostile and unsupported input must never look clean, crash or hang.
 mod corpus;
+mod encrypted;
 
 use corpus::Pdf;
 use pdfleak::{Limits, Report, check};
@@ -474,4 +475,56 @@ fn expansion_is_bounded() {
         run(page(&"[0 0 0] ".repeat(100_000), "", "", |_| {})).exit_code(),
         2
     );
+}
+
+/// An update that was cut off before its end marker is not read, so the file is not fully checked.
+#[test]
+fn unfinished_update_is_not_clean() {
+    let mut p = Pdf::new();
+    p.obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    p.obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+    p.obj(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+         /Resources << /Font << /F1 5 0 R >> >> >>",
+    );
+    p.stream(4, "", b"BT /F1 10 Tf 72 700 Td (Public) Tj ET");
+    p.obj(
+        5,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>",
+    );
+    let prev = p.finish(6, "");
+    let first = p.out.clone();
+    p.stream(
+        4,
+        "",
+        b"BT /F1 10 Tf 72 700 Td (Orla Venn) Tj ET 0 g 70 690 90 30 re f",
+    );
+    p.finish(6, &format!("/Prev {prev}"));
+    let whole = p.out;
+    assert_eq!(run(whole.clone()).exit_code(), 1);
+
+    let end = whole.len();
+    for cut in [2, 7, 8, 20, 60, 200, end - first.len() - 1] {
+        let report = run(whole[..end - cut].to_vec());
+        assert_ne!(report.exit_code(), 0, "{cut} bytes missing");
+    }
+    let report = run(whole[..end - 7].to_vec());
+    assert_eq!(report.exit_code(), 2);
+    assert!(report.gaps[0].contains("unread data"), "{report:?}");
+
+    for padding in [&b""[..], b"\r\n", b" \t\x0C\n", &[0; 5000]] {
+        let report = run([&first, padding].concat());
+        assert_eq!(report.exit_code(), 0, "{report:?}");
+    }
+    assert_eq!(run([&first[..], b"x"].concat()).exit_code(), 2);
+}
+
+#[test]
+fn encrypted_files_are_not_clean() {
+    for (name, bytes) in encrypted::all(&corpus::defects()[0].bytes) {
+        let report = run(bytes);
+        assert_eq!(report.exit_code(), 2, "{name}");
+        assert!(report.gaps[0].contains("encrypted"), "{name}: {report:?}");
+    }
 }

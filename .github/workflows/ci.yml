@@ -26,6 +26,8 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --locked --release
+      - if: runner.os == 'Linux'
+        run: cargo run --locked --example gen_corpus -- corpus && node web/test.mjs target/release/pdfleak corpus
       - shell: bash
         run: mkdir dist && cp "target/release/${{ matrix.exe }}" "dist/${{ matrix.asset }}"
       - uses: actions/upload-artifact@v4

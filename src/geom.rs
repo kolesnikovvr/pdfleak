@@ -88,6 +88,14 @@ impl Shape {
         Shape::new(vec![corners.iter().map(|c| m.apply(*c)).collect()], false)
     }
 
+    /// The outline, if there is only one and it is simple.
+    pub fn simple(&self) -> Option<&[P]> {
+        match self.outlines.as_slice() {
+            [one] if one.len() <= 12 => Some(one),
+            _ => None,
+        }
+    }
+
     pub fn contains(&self, q: P) -> bool {
         if !(q.x >= self.lo.x && q.x <= self.hi.x && q.y >= self.lo.y && q.y <= self.hi.y) {
             return false;

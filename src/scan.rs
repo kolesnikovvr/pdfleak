@@ -1,13 +1,13 @@
 //! Draws a page in the mind's eye: records every glyph and every filled area in paint order,
 //! then works out which glyphs a reader cannot see.
-use crate::Kind;
+use crate::clock::Instant;
 use crate::font::{Font, numbers};
 use crate::geom::{Clip, Matrix, P, Path, Shape, inside_clip, p};
 use crate::lexer::{Lexer, Op};
+use crate::{Area, Kind, Sketch};
 use lopdf::{Dictionary, Document, Object, ObjectId, Stream, decode_text_string};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::rc::Rc;
-use std::time::Instant;
 
 const MAX_FORM_DEPTH: usize = 24;
 const MAX_STACK: usize = 512;
@@ -16,6 +16,10 @@ const MAX_GLYPHS: usize = 400_000;
 const MAX_COVERS: usize = 200_000;
 const MAX_PATH_POINTS: usize = 400_000;
 const GRID: usize = 32;
+/// Limits for drawings and positions, which are only there to look at.
+const MAX_BARS: usize = 500;
+const MAX_LINES: usize = 1500;
+const MAX_AREAS: usize = 200;
 /// Share of the sample points of a glyph that must be hidden.
 const HIDDEN: f64 = 0.75;
 
@@ -261,6 +265,7 @@ pub struct Hit {
     pub kind: Kind,
     pub text: String,
     pub detail: String,
+    pub areas: Vec<Area>,
 }
 
 /// A replacement text (`/ActualText`) and the visible text it stands for.
@@ -290,9 +295,10 @@ pub struct Page {
     spoken: Vec<(String, usize, usize)>,
     marked: Vec<(i64, usize, usize)>,
     /// Text of annotations that viewers do not show.
-    hidden_notes: Vec<String>,
+    hidden_notes: Vec<(String, Vec<Area>)>,
     /// The visible part of the page.
     view: Option<Shape>,
+    rotate: i64,
 }
 
 struct Scanner<'a, 'b> {
@@ -369,6 +375,9 @@ impl<'a> Scanner<'a, '_> {
             }
             (m, _) => m,
         };
+        self.page.rotate = inherited(doc, page, b"Rotate")
+            .and_then(|r| r.as_i64().ok())
+            .unwrap_or(0);
         let mut data = Vec::new();
         if let Ok(contents) = page.get(b"Contents") {
             let parts: Vec<&Object> = match doc.dereference(contents) {
@@ -564,7 +573,15 @@ impl<'a> Scanner<'a, '_> {
             self.page.marked.truncate(marked);
         }
         if text.chars().any(char::is_alphanumeric) {
-            self.page.hidden_notes.push(text);
+            let rect = annot
+                .get_deref(b"Rect", doc)
+                .map(|v| numbers(v, doc))
+                .unwrap_or_default();
+            let mut areas = Vec::new();
+            if rect.len() == 4 {
+                areas.extend(boxed(&rect_shape(&rect), text.clone()));
+            }
+            self.page.hidden_notes.push((text, areas));
         }
     }
 
@@ -1496,7 +1513,7 @@ impl<'p> Index<'p> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum View {
+pub enum View {
     Visible,
     /// Cut off by a clip path, or blank: takes no side.
     Neutral,
@@ -1623,7 +1640,137 @@ fn join<'g>(glyphs: impl Iterator<Item = &'g Glyph>) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+fn finite(points: &[(f64, f64)]) -> bool {
+    points.iter().all(|(x, y)| x.abs() < 1e6 && y.abs() < 1e6)
+}
+
+fn boxed(shape: &Shape, text: String) -> Option<Area> {
+    let (lo, hi) = (shape.lo, shape.hi);
+    let quad = [(lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)];
+    finite(&quad).then_some(Area { quad, text })
+}
+
+/// Whether a glyph goes on where the last one ended, on the same line.
+fn follows(last: &Glyph, g: &Glyph) -> bool {
+    let (size, length) = (last.size(), last.along.x.hypot(last.along.y));
+    if length <= 0.0 || g.size() > 2.0 * size || size > 2.0 * g.size() {
+        return false;
+    }
+    let step = p(
+        g.origin.x - last.origin.x - last.along.x,
+        g.origin.y - last.origin.y - last.along.y,
+    );
+    let (x, y) = (last.along.x / length, last.along.y / length);
+    let (ahead, aside) = (step.x * x + step.y * y, step.x * y - step.y * x);
+    aside.abs() < 0.4 * size && ahead > -0.5 * size && ahead < 2.0 * size
+}
+
+/// Where glyphs are, line by line.
+fn areas<'g>(glyphs: impl Iterator<Item = &'g Glyph>, most: usize) -> Vec<Area> {
+    let mut lines: Vec<Vec<&Glyph>> = Vec::new();
+    for g in glyphs.filter(|g| !g.text.trim().is_empty()) {
+        let goes_on = |l: &Vec<&Glyph>| l.last().is_some_and(|l| follows(l, g));
+        if let Some(line) = lines.last_mut().filter(|l| goes_on(l)) {
+            line.push(g);
+        } else if lines.len() < most {
+            lines.push(vec![g]);
+        } else {
+            break;
+        }
+    }
+    let area = |line: Vec<&Glyph>| {
+        let (first, last) = (line.first()?, line.last()?);
+        let at = |g: &Glyph, s: f64, t: f64| {
+            (
+                g.origin.x + s * g.along.x + t * first.up.x,
+                g.origin.y + s * g.along.y + t * first.up.y,
+            )
+        };
+        let quad = [
+            at(first, 0.0, -0.22),
+            at(last, 1.0, -0.22),
+            at(last, 1.0, 0.78),
+            at(first, 0.0, 0.78),
+        ];
+        let text = join(line.iter().copied());
+        finite(&quad).then_some(Area { quad, text })
+    };
+    lines.into_iter().filter_map(area).collect()
+}
+
+/// The outline of a cover as far as it is not clipped; roughly, if its form is complicated.
+fn drawn(c: &Cover) -> Option<Vec<(f64, f64)>> {
+    let (mut lo, mut hi) = (c.shape.lo, c.shape.hi);
+    let mut node = &c.clip;
+    while let Some(clip) = node {
+        let (a, b) = (clip.shape.lo, clip.shape.hi);
+        lo = p(lo.x.max(a.x), lo.y.max(a.y));
+        hi = p(hi.x.min(b.x), hi.y.min(b.y));
+        node = &clip.parent;
+    }
+    if hi.x - lo.x < 3.0 || hi.y - lo.y < 3.0 {
+        return None;
+    }
+    let whole = lo == c.shape.lo && hi == c.shape.hi;
+    let points = match c.shape.simple().filter(|_| whole) {
+        Some(points) => points.iter().map(|q| (q.x, q.y)).collect(),
+        None => vec![(lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)],
+    };
+    finite(&points).then_some(points)
+}
+
 impl Page {
+    /// A plan of the page: what covers text, other dark areas, and the visible lines.
+    pub fn sketch(&self, number: usize, views: &[View]) -> Sketch {
+        let index = Index::new(self);
+        let letter = rect_shape(&[0.0, 0.0, 612.0, 792.0]);
+        let view = self.view.as_ref().unwrap_or(&letter);
+        let mut bars: BTreeMap<usize, &Cover> = BTreeMap::new();
+        for (g, v) in self.glyphs.iter().zip(views) {
+            if !matches!(v, View::Covered(_) | View::Label) {
+                continue;
+            }
+            for q in g.samples() {
+                let over = index
+                    .at(q)
+                    .take_while(|c| c.seq > g.seq)
+                    .find(|c| c.opacity == Opacity::Opaque);
+                if let Some(c) = over {
+                    bars.insert(c.seq, c);
+                }
+            }
+        }
+        let page = (view.hi.x - view.lo.x) * (view.hi.y - view.lo.y);
+        for c in &self.covers {
+            let dark = c
+                .color
+                .is_some_and(|(_, high)| high.iter().all(|v| *v <= 0.25));
+            let size = (c.shape.hi.x - c.shape.lo.x) * (c.shape.hi.y - c.shape.lo.y);
+            if dark && c.opacity == Opacity::Opaque && size < page / 2.0 && bars.len() < MAX_BARS {
+                bars.insert(c.seq, c);
+            }
+        }
+        let visible = self.glyphs.iter().zip(views).filter_map(|(g, v)| {
+            matches!(v, View::Visible | View::Unsure | View::Doubtful).then_some(g)
+        });
+        let corners = [(view.lo.x, view.lo.y), (view.hi.x, view.hi.y)];
+        Sketch {
+            page: number,
+            view: if finite(&corners) {
+                corners
+            } else {
+                [(0.0, 0.0), (612.0, 792.0)]
+            },
+            rotate: self.rotate.rem_euclid(360),
+            bars: bars
+                .values()
+                .take(MAX_BARS)
+                .filter_map(|c| drawn(c))
+                .collect(),
+            lines: areas(visible, MAX_LINES),
+        }
+    }
+
     pub fn text(&self) -> String {
         join(self.glyphs.iter())
     }
@@ -1662,8 +1809,8 @@ impl Page {
         under as f64 / (STEPS * STEPS) as f64
     }
 
-    /// Findings on this page. Gaps are reported through the budget.
-    pub fn look(&self, number: usize, budget: &mut Budget) -> Seen {
+    /// Findings on this page, and how each glyph appears. Gaps are reported through the budget.
+    pub fn look(&self, number: usize, budget: &mut Budget) -> (Seen, Vec<View>) {
         let index = Index::new(self);
         if index.partial {
             budget.gap_on(number, "too many drawings");
@@ -1753,30 +1900,47 @@ impl Page {
                         "in the same colour as its background".into(),
                     ),
                 };
-                hits.push(Hit { kind, text, detail });
+                let areas = areas(self.glyphs[start..end].iter(), MAX_AREAS);
+                hits.push(Hit {
+                    kind,
+                    text,
+                    detail,
+                    areas,
+                });
             }
             start = end;
         }
 
-        for areas in &self.marks {
-            let under = self.glyphs.iter().filter(|g| {
-                let inside = g
-                    .samples()
-                    .filter(|q| areas.iter().any(|a| a.contains(*q)))
-                    .count();
-                inside >= 8
-            });
+        for shapes in &self.marks {
+            let under: Vec<&Glyph> = self
+                .glyphs
+                .iter()
+                .filter(|g| {
+                    let inside = g
+                        .samples()
+                        .filter(|q| shapes.iter().any(|a| a.contains(*q)))
+                        .count();
+                    inside >= 8
+                })
+                .collect();
+            let mut areas = areas(under.iter().copied(), MAX_AREAS);
+            if areas.is_empty() {
+                let marks = shapes.iter().take(MAX_AREAS);
+                areas.extend(marks.filter_map(|s| boxed(s, String::new())));
+            }
             hits.push(Hit {
                 kind: Kind::UnappliedRedaction,
-                text: join(under),
+                text: join(under.into_iter()),
                 detail: "a redaction mark that was never applied; the content is still there"
                     .into(),
+                areas,
             });
         }
-        hits.extend(self.hidden_notes.iter().map(|text| Hit {
+        hits.extend(self.hidden_notes.iter().map(|(text, areas)| Hit {
             kind: Kind::HiddenAnnotation,
             text: text.clone(),
             detail: "an annotation or form field that is not shown on screen".into(),
+            areas: areas.clone(),
         }));
         let spoken = self
             .spoken
@@ -1790,12 +1954,13 @@ impl Page {
         for (id, from, to) in &self.marked {
             marked.entry(*id).or_default().push_str(&shown(*from, *to));
         }
-        Seen {
+        let seen = Seen {
             hits,
             visible,
             spoken,
             marked,
-        }
+        };
+        (seen, views)
     }
 
     /// Text that is painted again, visibly, in the same place hides nothing.

@@ -4,8 +4,20 @@ Checks a PDF before you send it and lists information you probably meant to hide
 still there under a black bar, redaction marks that were never applied, hidden comments, names in
 the file properties, attached files, earlier versions of the document.
 
-It is one command-line program. It works offline, contains no network code, and does not change
-your file.
+It is one command-line program, and a [web page](https://kolesnikovvr.github.io/pdfleak/) that runs
+the same checker in your browser. The program works offline, contains no network code, and does not
+change your file.
+
+## Try it in the browser
+
+**<https://kolesnikovvr.github.io/pdfleak/>**
+
+Drop a PDF on the page. It is checked inside the page and is not uploaded: load the page, go offline,
+and it still works. The page's Content-Security-Policy also forbids it to open connections. It takes
+files up to 256 MB and draws a plan of the pages where something was found. If the checker crashes or
+takes too long, the page says "Could not check this file".
+
+## On the command line
 
 ```
 pdfleak contract.pdf
@@ -87,7 +99,8 @@ Glyph positions are calculated from font widths, without the real glyph shapes. 
 only part of a letter can go either way.
 
 These are reported as **not fully checked**: encrypted files (even if they open without a
-password), damaged files, unknown compression, vertical writing and unusual font encodings, text
+password), damaged files, unread data after the end of the document (an update that was cut off,
+for example), unknown compression, vertical writing and unusual font encodings, text
 on photos or special colours it might blend into, gradients, patterns and partly transparent
 images over text, drawn annotations without a stored picture, layers that are switched off, XFA
 forms, and files that exceed the limits (512 MB, 5000 pages, about a minute).
@@ -121,8 +134,24 @@ cargo test
 cargo run --example gen_corpus -- corpus
 ```
 
-The second command writes the test PDFs: 10 with planted defects and 7 clean ones. All names in
-them are invented. No C compiler is needed.
+The second command writes the test PDFs: 10 with planted defects and 7 clean ones, and 10
+encrypted ones in a folder of their own. All names in them are invented. No C compiler is needed.
+
+### The web page
+
+```
+rustup target add wasm32-unknown-unknown
+node web/build.mjs
+cargo build --release
+node web/test.mjs target/release/pdfleak corpus
+```
+
+`build.mjs` needs Node 22 or newer and nothing else besides Rust. It writes `docs/pdfleak.wasm` and
+`docs/example.pdf`, and packs both into `docs/engine.js`, which the page loads. The committed files
+were built with Rust 1.100.1 on Windows, where a build in another folder gave the same bytes. Another
+compiler version gives different ones, and another system may. `test.mjs` compares the module inside `engine.js` with the command-line
+program, on the corpus and on damaged files. `src/web.rs` is the whole interface between the page and
+the checker.
 
 ## Licence
 

@@ -1,0 +1,3 @@
+*.wasm binary
+*.pdf binary
+docs/engine.js -text

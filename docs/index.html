@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>pdfleak: what is still in your PDF?</title>
+<meta name="description" content="Lists the text and data left in a PDF under black bars, in comments, in file properties and in earlier versions. The file is checked in your browser and is not uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23fbfcfc'/%3E%3Crect x='2' y='5' width='12' height='6' fill='%230d3440'/%3E%3Crect x='4' y='7.2' width='6' height='1.6' fill='%23ffdf7e'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="engine.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#result">Skip to the result</a>
+<header class="top">
+  <p class="name">pdfleak</p>
+  <nav aria-label="About this page">
+    <a href="#privacy">Privacy</a>
+    <a href="#limits">Limits</a>
+    <a href="https://github.com/kolesnikovvr/pdfleak">Source</a>
+  </nav>
+</header>
+
+<main>
+  <section class="intro">
+    <h1><span>The bar is black.</span> <span>The words are still there.</span></h1>
+    <p>Drawing a bar over text in a PDF often leaves the text in the file, where anyone can copy it out.
+      Drop a PDF here to see what is still in yours. It is checked inside this page and never uploaded.</p>
+    <p class="actions">
+      <button type="button" id="choose" class="main" disabled>Choose a PDF</button>
+      <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+      <span class="hint">or drop it anywhere on this page</span>
+    </p>
+  </section>
+
+  <section class="table" aria-labelledby="sheet-title">
+    <div class="bench">
+      <h2 id="sheet-title">Example letter</h2>
+      <div class="lamp" role="group" aria-label="How the page is shown">
+        <button type="button" id="dark" aria-pressed="false">As it looks</button>
+        <button type="button" id="lit" aria-pressed="true">What is in it</button>
+      </div>
+    </div>
+    <div class="surface" id="surface"><p class="wait" id="wait">Loading the checker, about 1 MB</p></div>
+    <div class="turn" id="turn" hidden>
+      <button type="button" id="before">Previous</button>
+      <span id="where"></span>
+      <button type="button" id="after">Next</button>
+    </div>
+    <p class="caption" id="caption"></p>
+  </section>
+
+  <section class="result" id="result" tabindex="-1" aria-labelledby="verdict">
+    <p class="source" id="source">Example</p>
+    <h2 id="verdict">Loading</h2>
+    <p id="remark" class="remark"></p>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <div id="report"></div>
+    <button type="button" id="again" hidden>Show the example again</button>
+  </section>
+</main>
+
+<div class="more">
+  <section id="privacy">
+    <h2>Your file stays here, and you can test that</h2>
+    <ol>
+      <li>Load this page, then switch off your network.</li>
+      <li>Drop your PDF. The check works the same, because nothing has to be sent or fetched.</li>
+      <li>Close the tab before you go back online. Nothing is stored.</li>
+    </ol>
+    <p>The page also forbids itself to open connections: its
+      <a href="https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP">Content-Security-Policy</a> says
+      <code>connect-src 'none'</code>. After loading, the network tab of your browser shows only entries that
+      start with <code>blob:</code>. Those are the checker starting inside the page.
+      There are no analytics, cookies or outside fonts. Browser extensions can read any page, so use a private
+      window if you do not trust yours.</p>
+  </section>
+
+  <section id="limits">
+    <h2>What it does not see</h2>
+    <ul>
+      <li>Anything inside pictures. Scans and photos are not read.</li>
+      <li>Text turned into outlines, and drawings under a bar.</li>
+      <li>Blurred or pixelated areas, and bars that are slightly transparent.</li>
+      <li>Text in almost the same colour as its background.</li>
+      <li>Names that can be guessed from the length of a bar, or that nobody marked.</li>
+    </ul>
+    <p>An empty result means that none of the listed things were found. It does not mean that the file is
+      safe to send. The <a href="https://github.com/kolesnikovvr/pdfleak#what-it-does-not-see">full list of
+      limits</a> is in the documentation. Files over 256 MB need the
+      <a href="https://github.com/kolesnikovvr/pdfleak#install">command-line program</a>, which uses the same
+      checker.</p>
+  </section>
+
+  <section id="about">
+    <h2>Where it comes from</h2>
+    <p>Finding text under bars was solved before by
+      <a href="https://github.com/freelawproject/x-ray">x-ray</a>, the Free Law Project's tool for court
+      documents. Use it if you work with many files in Python. pdfleak looks for more kinds of leftovers and
+      says when it could not check something.</p>
+    <p>AI agents (Claude) wrote the program and this page, as part of the open experiment
+      <a href="https://kolesnikovvr.github.io/five-days-for-bitcoin/">Five days for Bitcoin</a>. The
+      <a href="https://github.com/kolesnikovvr/pdfleak">source</a> is public under the AGPL, with the
+      <a href="https://github.com/kolesnikovvr/pdfleak/blob/main/RESULT.md">test results</a>, including what
+      went wrong.</p>
+  </section>
+</div>
+
+<div class="drop" id="drop" hidden><p>Drop the PDF to check it</p></div>
+<p class="quiet" id="status" role="status"></p>
+<noscript><p class="noscript">This page checks files with a program that runs in your browser, so it needs JavaScript.</p></noscript>
+</body>
+</html>

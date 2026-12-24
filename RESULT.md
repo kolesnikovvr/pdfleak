@@ -92,3 +92,32 @@ of a different size, not secrets.
 
 These counts are not an accuracy measurement: nobody established what every file really hides, and
 the same files were used to make the fixes.
+
+## The web page (0.2.0)
+
+The page runs the same code, compiled to WebAssembly. `web/test.mjs` compares the module's JSON and
+text output with the command-line program, byte for byte:
+
+| Files | Identical |
+|---|---|
+| The corpus and the example letter | 18 of 18 |
+| PDFs from other programs | 5 of 5 |
+| The 45 public downloads from the review | 45 of 45, 355 findings |
+| Encrypted files, revisions 2, 3, 4 and 6, with and without an opening password | 10 of 10 |
+| Empty, random, cut-off and altered files | 123 of 123 |
+
+On the corpus, the five PDFs and the 45 downloads (67 files), the program gives the same output as 0.1.0.
+
+A second review by an AI agent, before publication, found two faults, both fixed since:
+
+- A file cut off in the middle of an appended update counted as complete, in 0.1.0 and on the page,
+  although the text of the update was still in it. The reader stops at the last end marker. Unread
+  data after that marker is now reported as not fully checked. None of the 67 files above has any.
+- On the page, files encrypted with revision 3 or 4 made the checker crash, so the page said "Could
+  not check this file" without the reason. It now gives the same answer as the program.
+- While testing that, files with the encryption dictionary inside the trailer turned out to be reported
+  as having no pages. They are now called encrypted.
+
+Tried in one browser only, the Chromium inside the Claude desktop app: at desktop and phone width,
+light and dark, and with the server switched off after loading. Dropping a file was simulated with a
+script. Firefox, Safari, real phones and screen readers were not tried.

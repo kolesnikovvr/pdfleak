@@ -94,6 +94,30 @@ pub struct Finding {
     pub kind: Kind,
     pub text: String,
     pub detail: String,
+    /// Where it is on the page, if that is known.
+    pub areas: Vec<Area>,
+}
+
+/// A line of text, or a rectangle, in the coordinates of the page.
+#[derive(Debug, Clone)]
+pub struct Area {
+    /// Bottom left, bottom right, top right, top left, as seen by a reader of the text.
+    pub quad: [(f64, f64); 4],
+    pub text: String,
+}
+
+/// Enough to draw a rough plan of a page. It is not a rendering.
+#[derive(Debug, Default)]
+pub struct Sketch {
+    pub page: usize,
+    /// Two opposite corners of the visible part of the page.
+    pub view: [(f64, f64); 2],
+    /// Degrees clockwise.
+    pub rotate: i64,
+    /// Outlines of what covers text, and of other dark areas.
+    pub bars: Vec<Vec<(f64, f64)>>,
+    /// Visible lines of text.
+    pub lines: Vec<Area>,
 }
 
 #[derive(Debug, Default)]
@@ -143,11 +167,23 @@ impl Report {
         text: impl Into<String>,
         detail: impl Into<String>,
     ) {
+        self.push_at(page, kind, text, detail, Vec::new());
+    }
+
+    pub(crate) fn push_at(
+        &mut self,
+        page: Option<usize>,
+        kind: Kind,
+        text: impl Into<String>,
+        detail: impl Into<String>,
+        areas: Vec<Area>,
+    ) {
         self.items.push(Finding {
             page,
             kind,
             text: text.into(),
             detail: detail.into(),
+            areas,
         });
     }
 }

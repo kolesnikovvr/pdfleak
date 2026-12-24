@@ -1,26 +1,32 @@
 //! Looks for text and data left in a PDF that the sender probably meant to hide.
 //!
 //! Everything happens in memory; nothing is written and nothing is sent.
+mod clock;
 mod font;
 mod geom;
 mod lexer;
 mod metadata;
+pub mod output;
 mod report;
 mod scan;
 mod spoken;
 mod std_widths;
+#[cfg(target_arch = "wasm32")]
+pub mod web;
 
+use clock::Instant;
 use lopdf::xref::{XrefEntry, XrefRecovery};
 use lopdf::{Dictionary, Document, LoadOptions, Object, ObjectId, decode_text_string};
-pub use report::{Finding, Kind, Report, Severity, page_list};
+pub use report::{Area, Finding, Kind, Report, Severity, Sketch, page_list};
 use scan::{Budget, Seen, scan_page};
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const MAX_PAGES: usize = 5000;
 const MAX_REVISIONS: usize = 10;
 const MAX_HITS_PER_PAGE: usize = 2000;
+const MAX_SKETCHES: usize = 200;
 
 #[derive(Debug, Clone)]
 pub struct Limits {
@@ -91,12 +97,24 @@ fn load(data: &[u8], limits: &Limits) -> lopdf::Result<(Document, bool)> {
 
 /// Check one PDF held in memory.
 pub fn check(data: &[u8], limits: &Limits) -> Report {
+    inspect(data, limits, None)
+}
+
+/// The same check, with drawings of the first page and of pages where something was found.
+pub fn check_with_sketches(data: &[u8], limits: &Limits) -> (Report, Vec<Sketch>) {
+    let mut sketches = Vec::new();
+    let report = inspect(data, limits, Some(&mut sketches));
+    (report, sketches)
+}
+
+fn inspect(data: &[u8], limits: &Limits, sketches: Option<&mut Vec<Sketch>>) -> Report {
     let start = Instant::now();
     let (doc, cut) = match load(data, limits) {
         Ok(loaded) => loaded,
         Err(error) => return Report::not_checked(format!("the file could not be read: {error}")),
     };
-    if doc.is_encrypted() || doc.was_encrypted() {
+    // lopdf's own test misses an encryption dictionary that is written into the trailer.
+    if doc.trailer.has(b"Encrypt") || doc.is_encrypted() || doc.was_encrypted() {
         return Report::not_checked("the file is encrypted or has usage restrictions");
     }
     let mut budget = Budget {
@@ -111,10 +129,15 @@ pub fn check(data: &[u8], limits: &Limits) -> Report {
         budget.gap("the file is damaged and was read by guessing its structure");
     }
 
+    if doc.xref_recovery != Some(XrefRecovery::Reconstructed) && has_unread_end(data) {
+        budget.gap(
+            "there is unread data after the end of the document, perhaps an unfinished update",
+        );
+    }
     if cut {
         budget.gap("parts of the file expand to an unreasonable size and were skipped");
     }
-    let text = check_pages(&doc, &mut budget, &mut report);
+    let text = check_pages(&doc, &mut budget, &mut report, sketches);
     check_catalog(&doc, &mut budget);
     metadata::check(&doc, &mut budget, &mut report);
     check_objects(&doc, &mut budget, &mut report);
@@ -132,6 +155,17 @@ pub fn check(data: &[u8], limits: &Limits) -> Report {
         })
         .collect();
     report
+}
+
+/// Whether anything but padding follows the last end marker. lopdf reads the file from that marker
+/// backwards, so an update that was cut off before its own marker is ignored without an error.
+fn has_unread_end(data: &[u8]) -> bool {
+    const EOF: &[u8] = b"%%EOF";
+    let marker = data.windows(EOF.len()).rposition(|w| w == EOF);
+    marker.is_some_and(|at| {
+        let rest = &data[at + EOF.len()..];
+        rest.iter().any(|c| !b" \t\n\r\0\x0C".contains(c))
+    })
 }
 
 /// Page ids in order, with notes about pages that cannot be reached.
@@ -154,19 +188,30 @@ fn page_ids(doc: &Document, budget: &mut Budget) -> Vec<ObjectId> {
 }
 
 /// Reports what is on the pages and returns their whole text.
-fn check_pages(doc: &Document, budget: &mut Budget, report: &mut Report) -> String {
+fn check_pages(
+    doc: &Document,
+    budget: &mut Budget,
+    report: &mut Report,
+    mut sketches: Option<&mut Vec<Sketch>>,
+) -> String {
     let mut all = String::new();
     let ids = page_ids(doc, budget);
     let mut pages: Vec<Seen> = Vec::with_capacity(ids.len());
     for (i, id) in ids.iter().enumerate() {
         let number = i + 1;
         let page = scan_page(doc, *id, number, budget);
-        let mut seen = page.look(number, budget);
+        let (mut seen, views) = page.look(number, budget);
+        if let Some(list) = sketches.as_deref_mut()
+            && list.len() < MAX_SKETCHES
+            && (number == 1 || !seen.hits.is_empty())
+        {
+            list.push(page.sketch(number, &views));
+        }
         if seen.hits.len() > MAX_HITS_PER_PAGE {
             budget.gap_on(number, "more findings than can be listed");
         }
         for hit in seen.hits.drain(..).take(MAX_HITS_PER_PAGE) {
-            report.push(Some(number), hit.kind, hit.text, hit.detail);
+            report.push_at(Some(number), hit.kind, hit.text, hit.detail, hit.areas);
         }
         all.push_str(&page.text());
         all.push('\n');

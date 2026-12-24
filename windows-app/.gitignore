@@ -1,0 +1,5 @@
+/out/
+/shell/target/
+/web/view.js
+/web/style.css
+__pycache__/

@@ -1,0 +1,64 @@
+/* The window around the results. Colours and results come from style.css. */
+html, body { height: 100%; scroll-behavior: auto; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+.gap { flex: 1; }
+.bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding: 0.8rem 1.25rem; }
+.bar-top button { font-size: 1rem; padding: 0.55rem 1rem; min-height: 40px; }
+button.plain { border-color: transparent; text-decoration: underline; text-underline-offset: 0.18em; padding-inline: 0.4rem; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 1.25rem 0.8rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border: 2px solid var(--ink); border-radius: 6px; overflow-wrap: anywhere; }
+.notice button { flex: none; border: 0; min-height: 36px; padding: 0.3rem 0.8rem; }
+
+main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0 1.25rem; }
+#start { display: block; overflow: auto; max-width: 48rem; margin: 0 auto; padding-block: clamp(1.5rem, 12vh, 7rem) 2rem; }
+#start p { margin-top: 1.1rem; max-width: 40rem; }
+
+#work { display: grid; grid-template: "result sheet" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.75rem; }
+#work.many { grid-template: "side result sheet" minmax(0, 1fr) / minmax(14rem, 0.62fr) minmax(0, 1fr) minmax(0, 1fr); }
+#work > * { min-width: 0; min-height: 0; overflow: auto; margin: 0; padding: 0.4rem 0.4rem 1.5rem; }
+#side { grid-area: side; display: flex; flex-direction: column; gap: 0; }
+.table { position: static; align-self: stretch; }
+.surface { min-height: 12rem; }
+.surface svg { max-height: calc(100vh - 16rem); min-height: 10rem; }
+
+#tally { font-size: 0.95rem; }
+.tools { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0.3rem 0 0.5rem; }
+.tools button { border: 0; min-height: 32px; padding: 0.2rem 0; font-size: 0.92rem; text-decoration: underline; text-underline-offset: 0.18em; }
+#rows { list-style: none; padding: 3px; flex: 1; min-height: 4rem; overflow: auto; }
+.row { display: block; width: 100%; text-align: left; font-weight: 400; font-size: 0.95rem; color: var(--ink); border: 0; border-top: 1px solid var(--rule); border-radius: 0; padding: 0.55rem 0.6rem; overflow-wrap: anywhere; }
+.row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: 600; }
+.row span { display: block; font-size: 0.88rem; color: var(--soft); }
+.row .hit { color: var(--ink); font-weight: 600; }
+.row .hole { color: var(--ink); font-weight: 600; padding-left: 0.9rem; background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 5px) 0 0.25em / 0.5rem 0.9em no-repeat; }
+.row[aria-current="true"] { background: var(--glow); box-shadow: inset 4px 0 var(--petrol); }
+.row:focus-visible { outline-offset: -3px; }
+
+dialog { max-width: min(44rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1.5rem; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--table); color: var(--ink); }
+dialog::backdrop { background: #0d2229b0; }
+dialog h2 { font-size: 1.6rem; }
+dialog h3 { font: 600 1.08rem/1.35 var(--body); margin-top: 1.3rem; }
+dialog p, dialog li { margin-top: 0.5rem; }
+dialog ul { padding-left: 1.2rem; }
+dialog button { margin-top: 1.4rem; }
+
+.when { color: var(--soft); font-size: 0.92rem; }
+#side { overflow: auto; }
+#side .unread { margin: 0.4rem 0 0.8rem; font-size: 0.92rem; max-height: 12rem; overflow: auto; flex: none; }
+#outdated button { margin-top: 0.6rem; }
+
+/* Too narrow for columns: everything in one, with a short list. */
+@media (max-width: 62rem) {
+  #work.many { grid-template: "side sheet" minmax(9rem, 0.7fr) "result sheet" minmax(0, 1.3fr) / minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (max-width: 46rem) {
+  #work, #work.many { display: block; overflow: auto; }
+  #work > * { overflow: visible; }
+  #rows { max-height: 13rem; }
+  .surface svg { max-height: none; }
+  .bar-top button { font-size: 0.95rem; padding: 0.5rem 0.7rem; }
+}
+@media (forced-colors: active) {
+  .row[aria-current="true"], .lamp button[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: -3px; }
+  .surface svg { forced-color-adjust: none; }
+}
+/* The bars stay quiet beside the text. */
+#work > *, #work, #start, #rows, dialog { scrollbar-width: thin; scrollbar-color: var(--soft) transparent; }

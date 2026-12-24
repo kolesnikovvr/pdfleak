@@ -57,8 +57,13 @@ Download a program for Windows or Linux (x86-64) from
 [Releases](https://github.com/kolesnikovvr/pdfleak/releases), or build it with Rust 1.88 or newer:
 
 ```
-cargo install --locked --git https://github.com/kolesnikovvr/pdfleak
+cargo install --locked --git https://github.com/kolesnikovvr/pdfleak pdfleak
 ```
+
+## Windows app
+
+[windows-app](windows-app) has the source of a Windows program that checks several files or a folder in a window. It is not in
+the Microsoft Store yet. Its [privacy policy](https://kolesnikovvr.github.io/pdfleak/privacy.html).
 
 ## What it looks for
 

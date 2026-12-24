@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>pdfleak</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+<script src="view.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body class="empty">
+<header class="bar-top">
+  <button type="button" id="files" class="main">Choose PDFs</button>
+  <button type="button" id="folder">Choose a folder</button>
+  <button type="button" id="save" hidden>Save report</button>
+  <span class="gap"></span>
+  <button type="button" id="about-open" class="plain">About and limits</button>
+</header>
+<div class="notice" id="notice" hidden><p id="notice-text"></p><button type="button" id="notice-close">Close</button></div>
+
+<main id="start">
+  <h1><span>The bar is black.</span> <span>The words are still there.</span></h1>
+  <p>Drawing a bar over text in a PDF often leaves the text in the file, where anyone can copy it out.
+    Drop PDFs or a folder on this window to see what is still in them: text under bars, hidden comments,
+    names in the file properties, attached files, earlier versions.</p>
+  <p>The files are checked on this computer. They are not uploaded and not changed.</p>
+  <p><button type="button" id="example">Show an example</button></p>
+</main>
+
+<main id="work" hidden>
+  <nav id="side" aria-label="Checked files" hidden>
+    <p id="tally"></p>
+    <p class="tools">
+      <button type="button" id="save-all">Save all reports</button>
+      <button type="button" id="clear">Empty the list</button>
+    </p>
+    <div id="omitted" class="unread" hidden><h3>Left out</h3><ul></ul></div>
+    <ul id="rows"></ul>
+  </nav>
+  <section class="result" id="result" tabindex="-1" aria-labelledby="verdict">
+    <p class="source" id="source"></p>
+    <h2 id="verdict"></h2>
+    <p id="when" class="when"></p>
+    <div id="outdated" class="unread" hidden>
+      <h3>This result is out of date</h3>
+      <p id="outdated-why"></p>
+      <button type="button" id="again">Check again</button>
+    </div>
+    <p id="remark" class="remark"></p>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <div id="report"></div>
+  </section>
+  <section class="table" aria-labelledby="sheet-title">
+    <div class="bench">
+      <h2 id="sheet-title"></h2>
+      <div class="lamp" role="group" aria-label="How the page is shown">
+        <button type="button" id="dark" aria-pressed="false">As it looks</button>
+        <button type="button" id="lit" aria-pressed="true">What is in it</button>
+      </div>
+    </div>
+    <div class="surface" id="surface"></div>
+    <div class="turn" id="turn" hidden>
+      <button type="button" id="before">Previous</button>
+      <span id="where"></span>
+      <button type="button" id="after">Next</button>
+    </div>
+    <p class="caption" id="caption"></p>
+  </section>
+</main>
+
+<dialog id="about" aria-labelledby="about-title">
+  <h2 id="about-title">About and limits</h2>
+  <h3>What it does not see</h3>
+  <ul>
+    <li>Anything inside pictures. Scans and photos are not read.</li>
+    <li>Text turned into outlines, and drawings under a bar.</li>
+    <li>Blurred or pixelated areas, and bars that are slightly transparent.</li>
+    <li>Text in almost the same colour as its background.</li>
+    <li>Names that can be guessed from the length of a bar, or that nobody marked.</li>
+  </ul>
+  <p>An empty result means that none of the listed things were found. It does not mean that the file is safe
+    to send. Look at the document yourself too. There is a
+    <a href="https://github.com/kolesnikovvr/pdfleak#what-it-does-not-see" target="_blank" rel="noopener">full list of limits</a>.
+    Files over 512 MB, and files that take too long or too much memory, are reported as not checked.</p>
+  <h3>Your files</h3>
+  <p>pdfleak opens only the files and folders that you drop, choose or open with it, and never changes them.
+    It has no code that sends anything, and no account or statistics. Results are forgotten when you close the
+    window. A report is saved only when you ask for it, where you choose. It repeats the text that was found and
+    has the full paths of the files.</p>
+  <p>A result is marked as out of date when the size or a date of the file has changed since the check.</p>
+  <p>Two things are outside its control. Files that exist only online, such as in OneDrive, are fetched by
+    Windows when you choose them one by one; in folders they are left unchecked. The window is drawn by
+    Microsoft Edge WebView2, a part of Windows that can contact Microsoft by itself.</p>
+  <h3>Where it comes from</h3>
+  <p>pdfleak <span id="version"></span>. AI agents (Claude) wrote this program. No AI runs while it checks your files.
+    It uses the same checker as the pdfleak command line and web page. Finding text under bars was solved before by
+    <a href="https://github.com/freelawproject/x-ray" target="_blank" rel="noopener">x-ray</a>, the Free Law
+    Project's tool for court documents.</p>
+  <p>Copyright (C) 2026 kolesnikovvr. This is free software: you may use, share and change it under the
+    <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">GNU Affero General Public License, version 3 only</a>
+    (AGPL-3.0-only). It comes without any warranty.
+    <a href="https://github.com/kolesnikovvr/pdfleak" target="_blank" rel="noopener">Source code</a>,
+    <a href="https://github.com/kolesnikovvr/pdfleak/issues" target="_blank" rel="noopener">report a problem</a>
+    (that page is public, so do not attach confidential files). The links open in your browser.</p>
+  <button type="button" id="about-close" class="main">Close</button>
+</dialog>
+
+<div class="drop" id="drop" hidden><p>Drop PDFs or a folder to check them</p></div>
+<p class="quiet" id="status" role="status"></p>
+</body>
+</html>

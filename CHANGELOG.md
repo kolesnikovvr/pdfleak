@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Windows: the program no longer needs the Visual C++ runtime. Without it, earlier versions did not start.
+- The Linux program is built on Ubuntu 22.04 so that it runs with older versions of glibc.
+- No change in what is checked or how it is reported.
+
 ## 0.2.0
 
 - New: a [web page](https://kolesnikovvr.github.io/pdfleak/) that runs the same checker in the browser,
